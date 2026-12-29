@@ -93,6 +93,7 @@ func TestLevels(t *testing.T) {
 	}{
 		{play, "browser_evaluate", true},
 		{play, "browser_close", false},
+		{play, "browser_run_code_unsafe", false},
 		{shop, "browser_click", true},
 		{shop, "browser_evaluate", false},
 		{shop, "browser_run_code_unsafe", false},

@@ -66,9 +66,10 @@ func New(cfg config.File, store *profile.Store, rt runtime.Runtime, v Vault) *Se
 	return &Service{cfg: cfg, store: store, rt: rt, vault: v, now: time.Now, sessions: map[string]*session{}, opening: map[string]bool{}}
 }
 
-// What an agent may do on each level. Sandbox takes everything except the two below.
+// What an agent may do on each level. Sandbox takes everything except the ones below.
+// browser_run_code_unsafe runs outside the page, so it gets past the egress proxy.
 var (
-	neverTools = []string{"browser_close", "browser_install"}
+	neverTools = []string{"browser_close", "browser_install", "browser_run_code_unsafe"}
 	watchTools = []string{"browser_navigate", "browser_navigate_back", "browser_snapshot", "browser_take_screenshot", "browser_wait_for", "browser_tabs", "browser_find"}
 	// No tool that runs code or reads network traffic: both could read a password back.
 	signedTools = append([]string{"browser_click", "browser_type", "browser_fill_form", "browser_select_option", "browser_press_key", "browser_hover", "browser_drag", "browser_handle_dialog", "browser_resize"}, watchTools...)
