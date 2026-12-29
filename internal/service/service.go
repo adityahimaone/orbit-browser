@@ -105,6 +105,10 @@ func Policy(p profile.Profile) map[string]any {
 		"URLBlocklist":           []string{"file://*", "chrome://settings", "chrome://password-manager", "chrome://flags", "chrome://extensions"},
 		"URLAllowlist":           []string{},
 	}
+	// Chromium's own default may be a site that a home network filters, so searches go to Google.
+	out["DefaultSearchProviderEnabled"] = true
+	out["DefaultSearchProviderName"] = "Google"
+	out["DefaultSearchProviderSearchURL"] = "https://www.google.com/search?q={searchTerms}"
 	if p.Level == profile.SignedIn || (p.Level == profile.Watch && len(p.Domains) > 0) {
 		out["URLBlocklist"] = []string{"*"}
 		// The address bar draws its list with a page of its own.
