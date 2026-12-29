@@ -1,0 +1,39 @@
+# One Tailscale node per exit computer. Each offers a SOCKS5 port that only containers on
+# the orbit-browser network reach. A profile with route "mac" leaves through your Mac.
+# Put TS_AUTHKEY (tagged, reusable off) and the exit node names in deploy/routes.env (0600).
+#   docker network create orbit-browser   (once)
+#   docker compose --env-file routes.env -f routes.compose.yml up -d
+services:
+  orbit-route-mac:
+    image: tailscale/tailscale:stable
+    container_name: orbit-route-mac
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: orbit-route-mac
+      TS_USERSPACE: "true"
+      TS_SOCKS5_SERVER: ":1055"
+      TS_STATE_DIR: /state
+      TS_EXTRA_ARGS: --exit-node=${EXIT_MAC:?set EXIT_MAC}
+    volumes: [route-mac:/state]
+    networks: [orbit-browser]
+  orbit-route-windows:
+    image: tailscale/tailscale:stable
+    container_name: orbit-route-windows
+    restart: unless-stopped
+    profiles: [windows]
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: orbit-route-windows
+      TS_USERSPACE: "true"
+      TS_SOCKS5_SERVER: ":1055"
+      TS_STATE_DIR: /state
+      TS_EXTRA_ARGS: --exit-node=${EXIT_WINDOWS:-}
+    volumes: [route-windows:/state]
+    networks: [orbit-browser]
+volumes:
+  route-mac:
+  route-windows:
+networks:
+  orbit-browser:
+    external: true

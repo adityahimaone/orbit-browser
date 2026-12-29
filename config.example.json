@@ -1,0 +1,11 @@
+{
+  "listen": "127.0.0.1:8750",
+  "public_url": "http://127.0.0.1:8750",
+  "data_dir": "data",
+  "max_sessions": 1,
+  "memory": "1500m",
+  "idle_minutes": 30,
+  "routes": { "mac": "orbit-route-mac:1055", "windows": "orbit-route-windows:1055" },
+  "blocked": ["fast-8.com"],
+  "bitwarden": { "collection_id": "<id of the collection that holds the agents' logins>" }
+}
