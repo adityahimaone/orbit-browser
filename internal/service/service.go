@@ -37,12 +37,14 @@ type session struct {
 
 	// call serialises everything that touches the browser, sign-in included.
 	call sync.Mutex
+	rec  *recording // guarded by call
 
 	// Guarded by Service.mu.
-	used    time.Time
-	busy    int
-	waiting string // why the agent asked for the owner; empty when it did not
-	note    string // what the owner said when handing back
+	used     time.Time
+	busy     int
+	waiting  string // why the agent asked for the owner; empty when it did not
+	note     string // what the owner said when handing back
+	watching bool   // opened to read a watched page, closed after it
 }
 
 // Service answers the MCP tools.
@@ -59,6 +61,8 @@ type Service struct {
 	log      sync.Mutex
 	listMu   sync.Mutex
 	list     []mcp.Tool // the browser tools, read once
+	files    sync.Mutex // flows.json and watches.json
+	checking sync.Mutex // one watched page at a time
 }
 
 // New makes a service with no running session.
@@ -136,7 +140,7 @@ func (s *Service) Open(ctx context.Context, id string) (string, error) {
 	s.mu.Lock()
 	for _, x := range s.sessions {
 		if x.profile == id {
-			x.used = s.now()
+			x.used, x.watching = s.now(), false
 			s.mu.Unlock()
 			return x.id, nil
 		}

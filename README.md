@@ -52,6 +52,18 @@ Then in Orbit, in the MCP hub:
 One profile keeps its cookies between sessions. Agents ask for one more domain with
 `owner_allow_domain`, which you approve.
 
+## Flows and watches
+
+A **flow** is a recorded list of actions. An agent calls `flow_record`, does the task, then
+`flow_save`. `flow_run` repeats it without a model, under the same profile rules, and stops at the
+first step that fails. A flow that typed into a password or code field is not saved: sign in with
+`login`, which is recorded by account id. That check goes by the field's name, so do not record
+while typing anything you would not want stored.
+
+A **watch** reads one page every 15 minutes or more and keeps the lines that changed
+(`owner_watch_save`, `watch_list`). It opens its own session and waits when the profile or all
+sessions are in use.
+
 ## Routes (home IP)
 
 `deploy/routes.compose.yml` starts one userspace Tailscale node per exit computer. That computer

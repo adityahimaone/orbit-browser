@@ -39,6 +39,18 @@ var ownTools = []mcp.Tool{
 	tool("ask_human", "Ask the owner to take over, for a CAPTCHA, a second factor or a doubt. Browser tools pause until they hand back.", false,
 		map[string]any{"session": sessionArg, "reason": str("What you need, in one sentence")}, "session", "reason"),
 	tool("handoff_status", "Whether the owner still has the session, and what they said when they gave it back.", true, map[string]any{"session": sessionArg}, "session"),
+	tool("flow_record", "Start recording your browser actions in this session as a flow.", false, map[string]any{"session": sessionArg}, "session"),
+	tool("flow_save", "Save the actions since flow_record. Use login for passwords: a flow that types one is not saved.", false,
+		map[string]any{"session": sessionArg, "flow": str("New flow id: small letters, digits, dashes"), "name": str("What it does")}, "session", "flow"),
+	tool("flow_list", "Saved flows and their steps.", true, nil),
+	tool("flow_run", "Run a saved flow again. It stops at the first step that fails and leaves the session open.", false, map[string]any{"flow": str("Flow id")}, "flow"),
+	tool("watch_list", "Watched pages: when each was read and the lines that changed.", true, nil),
+	tool("watch_check", "Read a watched page now.", false, map[string]any{"watch": str("Watch id")}, "watch"),
+	tool("owner_flow_delete", "Delete a flow.", false, map[string]any{"flow": str("Flow id")}, "flow"),
+	tool("owner_watch_save", "Create or replace a watch. It then reads the page on its own.", false,
+		map[string]any{"watch": map[string]any{"type": "object", "description": "id, profile, url, every_minutes (15 or more), contains (optional: compare only lines with this text)"}}, "watch"),
+	tool("owner_watch_seen", "Mark the last change of a watch as seen.", false, map[string]any{"watch": str("Watch id")}, "watch"),
+	tool("owner_watch_delete", "Delete a watch.", false, map[string]any{"watch": str("Watch id")}, "watch"),
 	tool("owner_allow_domain", "Let a signed-in profile open one more domain. The owner decides.", false,
 		map[string]any{"profile": str("Profile id"), "domain": str("Host name, for example example.com"), "reason": str("Why it is needed")}, "profile", "domain", "reason"),
 	tool("owner_profile_save", "Create or replace a profile.", false, map[string]any{"profile": map[string]any{"type": "object"}}, "profile"),
@@ -108,7 +120,7 @@ func (s *Service) Call(ctx context.Context, name string, args map[string]any) mc
 		}
 	}
 	// Polling stays out of the log, so it does not push real actions away.
-	if name != "owner_overview" && name != "profile_list" && name != "session_list" && name != "handoff_status" {
+	if name != "owner_overview" && name != "profile_list" && name != "session_list" && name != "handoff_status" && name != "flow_list" && name != "watch_list" {
 		e.OK = !r.IsError
 		s.record(e)
 	}
@@ -140,6 +152,7 @@ func (s *Service) browser(ctx context.Context, name string, args map[string]any)
 		s.Close(ctx, id)
 		return mcp.Fail("the browser stopped, open a new session")
 	}
+	note(x, name, rest, r)
 	return shrink(r)
 }
 
@@ -189,6 +202,26 @@ func (s *Service) own(ctx context.Context, name string, arg func(string) string,
 		return ok, s.Close(ctx, arg("session"))
 	case "login":
 		return s.login(ctx, arg("session"), arg("account"))
+	case "flow_record":
+		return ok, s.recordStart(arg("session"))
+	case "flow_save":
+		return s.flowSave(arg("session"), arg("flow"), arg("name"))
+	case "flow_list":
+		return map[string]any{"flows": s.flowList()}, nil
+	case "flow_run":
+		return s.flowRun(ctx, arg("flow"))
+	case "watch_list":
+		return map[string]any{"watches": s.watchList()}, nil
+	case "watch_check":
+		return s.Check(ctx, arg("watch"))
+	case "owner_flow_delete":
+		return ok, drop[Flow](s, "flows.json", arg("flow"))
+	case "owner_watch_save":
+		return ok, s.watchSave(args["watch"])
+	case "owner_watch_seen":
+		return ok, s.editWatch(arg("watch"), func(w *Watch) { w.Unseen = false })
+	case "owner_watch_delete":
+		return ok, drop[Watch](s, "watches.json", arg("watch"))
 	case "ask_human", "handoff_status", "owner_resume", "owner_live_url":
 		x, _, err := s.get(arg("session"))
 		if err != nil {
@@ -247,14 +280,18 @@ func (s *Service) own(ctx context.Context, name string, arg func(string) string,
 		return ok, s.save(p)
 	case "owner_profile_delete":
 		s.closeProfile(ctx, arg("profile"))
-		return ok, s.store.Delete(arg("profile"))
+		if err := s.store.Delete(arg("profile")); err != nil {
+			return nil, err
+		}
+		s.forget(arg("profile"))
+		return ok, nil
 	case "owner_overview":
 		routes := []string{"direct"}
 		for r := range s.cfg.Routes {
 			routes = append(routes, r)
 		}
 		slices.Sort(routes[1:])
-		return map[string]any{"profiles": s.store.All(), "sessions": s.snapshot(), "routes": routes, "max_sessions": s.cfg.MaxSessions, "accounts": s.vault != nil, "activity": s.Activity(50)}, nil
+		return map[string]any{"profiles": s.store.All(), "sessions": s.snapshot(), "routes": routes, "max_sessions": s.cfg.MaxSessions, "accounts": s.vault != nil, "activity": s.Activity(50), "flows": s.flowList(), "watches": s.watchList()}, nil
 	case "owner_stop_all":
 		return map[string]any{"stopped": s.CloseAll(ctx)}, nil
 	}
@@ -323,6 +360,9 @@ func (s *Service) login(ctx context.Context, id, account string) (any, error) {
 	var o fill.Outcome
 	if json.Unmarshal(out, &o) != nil {
 		return nil, errors.New("signing in failed")
+	}
+	if o.Status == "submitted" {
+		note(x, "login", map[string]any{"account": account}, mcp.Result{})
 	}
 	return o, nil
 }

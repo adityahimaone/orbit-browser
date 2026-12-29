@@ -144,6 +144,19 @@ func serve(args []string) error {
 			}
 		}
 	}()
+	// Watched pages take seconds each, so they have a loop of their own.
+	go func() {
+		t := time.NewTicker(time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				svc.RunDue(ctx)
+			}
+		}
+	}()
 	log.Printf("orbit-browser on http://%s", cfg.Listen)
 	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err

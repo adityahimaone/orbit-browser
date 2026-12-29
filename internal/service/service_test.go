@@ -20,6 +20,8 @@ type fake struct {
 	called  []string
 	filled  string
 	stopped int
+	args    map[string]any
+	answer  func(string) mcp.Result
 }
 
 func (f *fake) Start(_ context.Context, s runtime.Spec) (runtime.Running, error) {
@@ -31,8 +33,12 @@ func (f *fake) Attach(context.Context, string) (runtime.Tools, error) { return f
 func (f *fake) Catalogue(context.Context) ([]mcp.Tool, error)         { return nil, nil }
 func (f *fake) Tools(context.Context) ([]mcp.Tool, error)             { return nil, nil }
 func (f *fake) Close()                                                {}
-func (f *fake) Call(_ context.Context, name string, _ map[string]any) (mcp.Result, error) {
+func (f *fake) Call(_ context.Context, name string, args map[string]any) (mcp.Result, error) {
 	f.called = append(f.called, name)
+	f.args = args
+	if f.answer != nil {
+		return f.answer(name), nil
+	}
 	return mcp.Text("done"), nil
 }
 func (f *fake) Fill(_ context.Context, _ string, in []byte) ([]byte, error) {
