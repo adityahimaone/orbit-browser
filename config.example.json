@@ -6,6 +6,6 @@
   "memory": "1500m",
   "idle_minutes": 30,
   "routes": { "mac": "orbit-route-mac:1055", "windows": "orbit-route-windows:1055" },
-  "blocked": ["fast-8.com"],
+  "blocked": ["office.example.com"],
   "bitwarden": { "collection_id": "<id of the collection that holds the agents' logins>" }
 }

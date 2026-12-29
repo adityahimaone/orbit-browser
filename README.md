@@ -25,6 +25,8 @@ set -a; . ./browser.env; set +a
 ./orbit-browser serve -config config.json
 ```
 
+Put your office domains in `blocked` in your own `config.json`, not in a file you commit.
+
 Add it to the `servers` of this computer's Orbit Link `link.json`, and give Orbit Link the same
 `ORBIT_BROWSER_TOKEN` in its environment file:
 
